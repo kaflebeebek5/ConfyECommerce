@@ -93,6 +93,13 @@
     flex-wrap: wrap;
 }
 
+.ap-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
 .ap-search {
     width: 100%;
     max-width: 380px;
@@ -388,6 +395,11 @@
 
     .ap-toolbar {
         flex-direction: column;
+    }
+
+    .ap-toolbar-actions {
+        width: 100%;
+        margin-left: 0;
     }
 
     .ap-search {

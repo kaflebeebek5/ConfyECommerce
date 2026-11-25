@@ -45,12 +45,20 @@ builder.Services.AddScoped<TooltipService>();
 builder.Services.AddScoped<ContextMenuService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IStyleService, StyleService>();
+builder.Services.AddScoped<ICategoryImageService, CategoryImageService>();
 builder.Services.AddScoped<IFileService, FileUploadService>();
 builder.Services.AddHttpContextAccessor();
 
 //builder.Services.AddAutoMapper(typeof(MappingProfile).Assembly); // was commented out — ProductService needs IMapper
 
 var app = builder.Build();
+
+// Ensure the CategoryImages table exists (project does not use EF migrations).
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await DbInitializer.EnsureCategoryImagesTableAsync(db);
+}
 
 // ---------------- Middleware pipeline ----------------
 

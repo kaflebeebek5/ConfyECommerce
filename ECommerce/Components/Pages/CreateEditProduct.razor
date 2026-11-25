@@ -4,6 +4,7 @@
 @using ECommerce.Services
 @inject IProductService ProductService
 @inject IStyleService StyleService
+@inject ICategoryImageService CategoryImageService
 @inject DialogService DialogService
 @inject NotificationService NotificationService
 @inject IJSRuntime JS
@@ -41,7 +42,10 @@
     <div class="ap-toolbar">
         <input class="ap-search" placeholder="Search by name or brand..."
                @bind="SearchTerm" @bind:event="oninput" />
-        <RadzenButton Text="+ Add Product" Click="@(() => OpenForm(null))" class="ap-add-btn" Style="background-color:#11346f !important" />
+        <div class="ap-toolbar-actions">
+            <RadzenButton Text="+ Add Product" Click="@(() => OpenForm(null))" class="ap-add-btn" Style="background-color:#11346f !important" />
+            <RadzenButton Text="+ Add Category Image" Click="@(() => OpenCategoryImageDialog())" class="ap-add-btn" Style="background-color:#927354 !important" />
+        </div>
     </div>
 
     @if (Loading)
@@ -210,6 +214,26 @@
             NotificationService.Notify(NotificationSeverity.Success,
                 product is null ? "Product added" : "Product updated");
         }
+    }
+
+    private async Task OpenCategoryImageDialog()
+    {
+        var isMobile = await JS.InvokeAsync<bool>("eval", "window.innerWidth <= 720");
+
+        await DialogService.OpenAsync<CategoryImageDialog>(
+          "Category Thumbnails",
+          new Dictionary<string, object?> { },
+          new DialogOptions
+          {
+              Width = isMobile ? "100vw" : "840px",
+              Height = isMobile ? "100dvh" : "620px",
+              Top = isMobile ? "0" : "30px",
+              Draggable = !isMobile,
+              Resizable = false,
+              CloseDialogOnOverlayClick = true,
+              CssClass = "category-image-dialog"
+          }
+        );
     }
 
     private async Task ConfirmDelete(Product p)
