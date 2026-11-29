@@ -10,5 +10,6 @@ namespace ECommerce.DBContext
         public DbSet<ProductImages> ProductImages => Set<ProductImages>();
         public DbSet<Style> Styles => Set<Style>();
         public DbSet<CategoryImage> CategoryImages => Set<CategoryImage>();
+        public DbSet<ColorOption> ColorOptions => Set<ColorOption>();
     }
 }

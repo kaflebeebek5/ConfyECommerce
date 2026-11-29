@@ -287,21 +287,6 @@ h1:focus {
     border-radius: 4px;
 }
 
-.site-hamburger {
-    display: none;
-    background: none;
-    border: none;
-    color: #302820;
-    cursor: pointer;
-    padding: 6px;
-    border-radius: 6px;
-    transition: background 0.2s;
-}
-
-.site-hamburger:hover {
-    background: rgba(146, 115, 84, 0.15);
-}
-
 /* =========================================================
    UNIFIED FOOTER
    ========================================================= */
@@ -380,13 +365,8 @@ h1:focus {
         gap: 8px;
     }
 
-    .site-hamburger {
-        display: flex;
-        order: 1;
-    }
-
     .site-header-left {
-        order: 2;
+        order: 1;
         flex: 1;
         gap: 1rem;
     }
@@ -400,29 +380,11 @@ h1:focus {
     }
 
     .site-header-right {
-        order: 3;
+        order: 2;
     }
 
     .site-nav {
         display: none;
-        flex-basis: 100%;
-        flex-direction: column;
-        gap: 2px;
-        padding: 8px 0 4px;
-        order: 4;
-    }
-
-    .site-header-left .site-nav {
-        order: 4;
-    }
-
-    /* Hide Home/Shop nav completely on mobile (even when hamburger opened) */
-    .site-nav.site-nav-open {
-        display: none !important;
-    }
-
-    .site-nav-open {
-        display: flex;
     }
 
     .site-nav-link {

@@ -3,27 +3,15 @@
 @using ECommerce.Entities
 @inject ECommerce.Services.IProductService ProductService
 @inject NavigationManager Nav
+@implements IAsyncDisposable
 
 <div>
     <!-- ================= HEADER ================= -->
     <header class="site-header">
         <div class="site-header-inner">
-            <button class="site-hamburger" @onclick="ToggleMobileMenu" aria-label="Menu">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                </svg>
-            </button>
-
             <a href="/" class="site-logo">
                 <img src="/images/comfy-wear-logo.png" alt="COMFY WEAR" class="site-logo-img" />
             </a>
-
-            <nav class="site-nav @(_mobileMenuOpen ? "site-nav-open" : "")">
-                <a class="site-nav-link" href="/" @onclick="@(() => _mobileMenuOpen = false)">Home</a>
-                <a class="site-nav-link" href="/items" @onclick="@(() => _mobileMenuOpen = false)">Shop</a>
-            </nav>
 
             <div class="site-header-right">
                 <AuthStatus />
@@ -74,11 +62,15 @@
                     </svg>
                 </button>
                 <div class="pd-card">
-                    <div class="pd-image-wrap">
+                    <div class="pd-image-wrap"
+                         @onmouseenter="PauseAutoSwipe"
+                         @onmouseleave="ResumeAutoSwipe"
+                         @onfocusin="PauseAutoSwipe"
+                         @onfocusout="ResumeAutoSwipe">
                         <div class="pd-main-image" @onclick="OpenLightbox">
                             @if (HasMainImage)
                             {
-                                <img src="@MainImageSrc" alt="@Product.Name" />
+                                <img @key="MainImageSrc" src="@MainImageSrc" alt="@Product.Name" />
                             }
                             @if (!HasMainImage)
                             {
@@ -191,28 +183,49 @@
     [Parameter]
     public int Id { get; set; }
 
+    private static readonly TimeSpan AutoSwipeInterval = TimeSpan.FromSeconds(3.5);
+
     private int selectedImageIndex = 0;
     private Product? Product;
     private bool Loading = true;
     private bool LightboxOpen = false;
-    private bool _mobileMenuOpen = false;
+    private bool _autoSwipePaused;
+    private bool _disposed;
+    private CancellationTokenSource? _autoSwipeCts;
+    private Task? _autoSwipeTask;
     private List<ECommerce.ViewModel.ProductImages> productImages = new();
 
     protected override async Task OnParametersSetAsync()
     {
+        StopAutoSwipe();
+
         Loading = true;
         selectedImageIndex = 0;
         LightboxOpen = false;
+        _autoSwipePaused = false;
 
         var all = await ProductService.GetAllAsync();
         Product = all.FirstOrDefault(p => p.Id == Id);
         productImages = await ProductService.GetByIdAsync(Id);
 
         Loading = false;
+        StartAutoSwipe();
     }
 
-    private bool HasMainImage => !string.IsNullOrWhiteSpace(Product?.ImagePath);
-    private string MainImageSrc => Product?.ImagePath ?? "";
+    private string? CurrentImagePath
+    {
+        get
+        {
+            var selectedPath = selectedImageIndex >= 0 && selectedImageIndex < productImages.Count
+                ? productImages[selectedImageIndex].ImagePath
+                : null;
+
+            return string.IsNullOrWhiteSpace(selectedPath) ? Product?.ImagePath : selectedPath;
+        }
+    }
+
+    private bool HasMainImage => !string.IsNullOrWhiteSpace(CurrentImagePath);
+    private string MainImageSrc => CurrentImagePath ?? "";
     private decimal EffectivePrice =>
         Product?.OfferPrice.HasValue == true && Product.OfferPrice.Value > 0
             ? Product.OfferPrice.Value
@@ -229,10 +242,16 @@
     {
         if (index < 0 || index >= productImages.Count) return;
         selectedImageIndex = index;
+        StartAutoSwipe();
     }
 
     private void OpenLightbox() => LightboxOpen = true;
-    private void CloseLightbox() => LightboxOpen = false;
+
+    private void CloseLightbox()
+    {
+        LightboxOpen = false;
+        StartAutoSwipe();
+    }
 
     private void PrevImage()
     {
@@ -244,6 +263,79 @@
     {
         if (productImages.Count == 0) return;
         selectedImageIndex = (selectedImageIndex + 1) % productImages.Count;
+    }
+
+    private void PauseAutoSwipe() => _autoSwipePaused = true;
+
+    private void ResumeAutoSwipe()
+    {
+        _autoSwipePaused = false;
+        StartAutoSwipe();
+    }
+
+    private void StartAutoSwipe()
+    {
+        StopAutoSwipe();
+
+        if (_disposed || productImages.Count <= 1) return;
+
+        _autoSwipeCts = new CancellationTokenSource();
+        var token = _autoSwipeCts.Token;
+        _autoSwipeTask = RunAutoSwipeAsync(token);
+    }
+
+    private void StopAutoSwipe()
+    {
+        var cts = _autoSwipeCts;
+        _autoSwipeCts = null;
+
+        if (cts is null) return;
+
+        cts.Cancel();
+        cts.Dispose();
+    }
+
+    private async Task RunAutoSwipeAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await Task.Delay(AutoSwipeInterval, cancellationToken);
+
+                if (LightboxOpen || _autoSwipePaused || cancellationToken.IsCancellationRequested)
+                    continue;
+
+                await InvokeAsync(() =>
+                {
+                    if (_disposed || LightboxOpen || _autoSwipePaused || cancellationToken.IsCancellationRequested)
+                        return;
+
+                    NextImage();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        StopAutoSwipe();
+
+        if (_autoSwipeTask is not null)
+        {
+            try
+            {
+                await _autoSwipeTask;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
     }
 
     private void GoBack()
@@ -261,6 +353,4 @@
             Nav.NavigateTo("/items");
         }
     }
-
-    private void ToggleMobileMenu() => _mobileMenuOpen = !_mobileMenuOpen;
 }

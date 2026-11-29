@@ -68,6 +68,53 @@
     accent-color: #fff;
 }
 
+/* ---------- Inline add-new-colour control ---------- */
+.pf-add-colour-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.pf-add-colour-row .pf-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.pf-colour-picker {
+    width: 40px;
+    height: 36px;
+    padding: 2px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.pf-add-colour-btn {
+    flex-shrink: 0;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 6px;
+    background: var(--brand);
+    color: #EDE5DA;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.pf-add-colour-btn:hover:not(:disabled) {
+    background: var(--brand-hover);
+}
+
+.pf-add-colour-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 /* ---------- Scrollable body ---------- */
 .pf-fields {
     display: flex;
@@ -888,6 +935,18 @@
     .pf-input {
         padding: 10px 12px;
         font-size: 16px;
+    }
+
+    .pf-add-colour-row {
+        flex-wrap: wrap;
+    }
+
+    .pf-add-colour-row .pf-input {
+        flex-basis: calc(100% - 56px);
+    }
+
+    .pf-add-colour-btn {
+        flex: 1;
     }
 
     .pf-cover-section,

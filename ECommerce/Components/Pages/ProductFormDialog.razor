@@ -3,6 +3,7 @@
 @using ECommerce.Services
 @inject IProductService ProductService
 @inject IStyleService StyleService
+@inject IColorOptionService ColorOptionService
 @inject DialogService DialogService
 @inject NotificationService NotificationService
 
@@ -120,12 +121,26 @@
             <div class="pf-option-grid">
                 @foreach (var colour in ColourOptions)
                 {
-                    <label class="@("pf-option-chip" + (IsColourChecked(colour) ? " pf-option-selected" : ""))">
-                        <input type="checkbox" checked="@IsColourChecked(colour)" @onchange="@(() => ToggleColour(colour))" />
-                        <span>@colour</span>
+                    <label class="@("pf-option-chip" + (IsColourChecked(colour.Name) ? " pf-option-selected" : ""))">
+                        <input type="checkbox" checked="@IsColourChecked(colour.Name)" @onchange="@(() => ToggleColour(colour.Name))" />
+                        <span>@colour.Name</span>
                     </label>
                 }
             </div>
+
+            <div class="pf-add-colour-row">
+                <input class="pf-input" @bind="NewColourName" @bind:event="oninput"
+                       placeholder="Add a new colour, e.g. Navy Blue" maxlength="100" />
+                <input type="color" class="pf-colour-picker" @bind="NewColourHex"
+                       aria-label="New colour swatch" title="Choose swatch colour" />
+                <button type="button" class="pf-add-colour-btn" @onclick="AddNewColour" disabled="@AddingColour">
+                    @(AddingColour ? "Adding..." : "Add Colour")
+                </button>
+            </div>
+            @if (ColourError is not null)
+            {
+                <span class="pf-field-error">@ColourError</span>
+            }
         </div>
 
         <div class="pf-field">
@@ -233,10 +248,15 @@
 
                     <div class="pf-color-group">
                         <div class="pf-color-group-header">
-                            <div class="pf-color-dot" style="background:@ColorToHex(group.ColorName)"></div>
-                            <input class="pf-color-name-input" value="@group.ColorName"
-                                   @oninput="@((e) => OnColorNameChanged(groupIdx, e))"
-                                   placeholder="e.g. Tan, Black, Navy" />
+                            <div class="pf-color-dot" style="background:@GetColorHex(group.ColorName)"></div>
+                            <select class="pf-color-name-input pf-select" value="@group.ColorName"
+                                    @onchange="@((e) => OnColorNameChanged(groupIdx, e))">
+                                <option value="">-- Select colour --</option>
+                                @foreach (var colour in ColourOptions)
+                                {
+                                    <option value="@colour.Name">@colour.Name</option>
+                                }
+                            </select>
                             <button type="button" class="pf-color-remove-btn" @onclick="@(() => RemoveColorGroup(groupIdx))">
                                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                                     <polyline points="3 6 5 6 21 6" />
@@ -290,7 +310,7 @@
                         <line x1="12" y1="8" x2="12" y2="16" />
                         <line x1="8" y1="12" x2="16" y2="12" />
                     </svg>
-                    <span>No color variants added yet. Click below to add colors and upload images for each.</span>
+                    <span>No colour variants yet. Add a new colour above or select an existing one, then click below to upload its images.</span>
                 </div>
             }
 
@@ -352,12 +372,13 @@
 
     private static readonly string[] SizeOptions = { "35", "36", "37", "38", "39", "40", "41" };
 
-    private static readonly string[] ColourOptions =
-    {
-        "Black", "White", "Beige", "Peach", "Tan", "Mint Green", "Cherry Red", "Cream", "Lavender"
-    };
-
+    private List<ColorOption> ColourOptions = new();
     private List<ColorImageGroup> ColorGroups = new();
+
+    private string NewColourName = "";
+    private string NewColourHex = "#927354";
+    private string? ColourError;
+    private bool AddingColour;
 
     private class ColorImageGroup
     {
@@ -411,6 +432,7 @@
     protected override async Task OnInitializedAsync()
     {
         Styles = await StyleService.GetAllAsync();
+        ColourOptions = await ColorOptionService.GetAllAsync();
 
         if (Existing is not null)
         {
@@ -443,11 +465,88 @@
                 .Distinct()
                 .ToList();
 
+            MergeColourOptions(CsvValues(Model.Color).Concat(colorNames));
+
             foreach (var c in colorNames)
             {
                 ColorGroups.Add(new ColorImageGroup { ColorName = c });
             }
         }
+    }
+
+    private void MergeColourOptions(IEnumerable<string> names)
+    {
+        foreach (var name in names)
+        {
+            var normalized = name.Trim();
+            if (normalized.Length == 0) continue;
+            if (ColourOptions.Any(o => o.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase))) continue;
+
+            ColourOptions.Add(new ColorOption
+            {
+                Name = normalized,
+                HexColor = ColorOptionDefaults.HexFor(normalized),
+                SortOrder = ColourOptions.Count + 1
+            });
+        }
+    }
+
+    private string GetColorHex(string name)
+    {
+        return ColourOptions
+            .FirstOrDefault(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.HexColor
+            ?? ColorOptionDefaults.HexFor(name);
+    }
+
+    private async Task AddNewColour()
+    {
+        ColourError = null;
+        var name = NewColourName.Trim();
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            ColourError = "Enter a colour name first.";
+            return;
+        }
+
+        var existing = ColourOptions
+            .FirstOrDefault(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            SelectColour(existing.Name);
+            NewColourName = "";
+            return;
+        }
+
+        AddingColour = true;
+        try
+        {
+            var created = await ColorOptionService.AddAsync(name, NewColourHex);
+
+            if (!ColourOptions.Any(o => o.Name.Equals(created.Name, StringComparison.OrdinalIgnoreCase)))
+                ColourOptions.Add(created);
+
+            SelectColour(created.Name);
+            NewColourName = "";
+            NewColourHex = "#927354";
+        }
+        catch (Exception ex)
+        {
+            ColourError = $"Could not add colour: {ex.Message}";
+        }
+        finally
+        {
+            AddingColour = false;
+        }
+    }
+
+    private void SelectColour(string name)
+    {
+        if (!IsColourChecked(name)) ToggleColour(name);
+
+        if (!ColorGroups.Any(g => g.ColorName.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            ColorGroups.Add(new ColorImageGroup { ColorName = name });
     }
 
     private List<ECommerce.ViewModel.ProductImages> GetCoverImages()
@@ -514,6 +613,9 @@
         var newName = e.Value?.ToString()?.Trim() ?? "";
 
         ColorGroups[groupIndex].ColorName = newName;
+
+        if (!string.IsNullOrWhiteSpace(newName) && !IsColourChecked(newName))
+            ToggleColour(newName);
 
         foreach (var img in Model.ProductImages)
         {
@@ -683,29 +785,4 @@
 
     private void Cancel() => DialogService.Close(false);
 
-    private static string ColorToHex(string color)
-    {
-        return (color ?? "").Trim().ToLowerInvariant() switch
-        {
-            "blue" => "#28548A",
-            "navy" => "#082B4C",
-            "tan" => "#C8A165",
-            "olive" => "#5C6B3F",
-            "rust" => "#C1440E",
-            "grey" or "gray" => "#8A8272",
-            "black" => "#171717",
-            "brown" => "#6B4A2E",
-            "white" => "#F5F5F5",
-            "red" => "#D93025",
-            "green" => "#2E9E5B",
-            "yellow" => "#E4B72C",
-            "maroon" => "#800000",
-            "pink" => "#E91E8C",
-            "beige" => "#D5C4A1",
-            "cream" => "#FFFDD0",
-            "gold" => "#D4AF37",
-            "silver" => "#C0C0C0",
-            _ => "#B08D57"
-        };
-    }
 }

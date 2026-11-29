@@ -46,6 +46,7 @@ builder.Services.AddScoped<ContextMenuService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IStyleService, StyleService>();
 builder.Services.AddScoped<ICategoryImageService, CategoryImageService>();
+builder.Services.AddScoped<IColorOptionService, ColorOptionService>();
 builder.Services.AddScoped<IFileService, FileUploadService>();
 builder.Services.AddHttpContextAccessor();
 
@@ -53,11 +54,12 @@ builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 
-// Ensure the CategoryImages table exists (project does not use EF migrations).
+// Ensure the CategoryImages and ColorOptions tables exist (project does not use EF migrations).
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await DbInitializer.EnsureCategoryImagesTableAsync(db);
+    await DbInitializer.EnsureColorOptionsTableAsync(db);
 }
 
 // ---------------- Middleware pipeline ----------------

@@ -176,6 +176,18 @@
     object-fit: contain;
     display: block;
     transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    animation: pd-image-in 0.4s ease;
+}
+
+@keyframes pd-image-in {
+    from {
+        opacity: 0.25;
+        transform: translateX(12px) scale(1.01);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
 }
 
 .pd-main-image:hover img {

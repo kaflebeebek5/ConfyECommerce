@@ -2,6 +2,7 @@
 @using ECommerce.Entities
 @inject ECommerce.Services.IProductService ProductService
 @inject ECommerce.Services.IStyleService StyleService
+@inject ECommerce.Services.IColorOptionService ColorOptionService
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -10,14 +11,6 @@
     <!-- ================= HEADER ================= -->
     <header class="site-header">
         <div class="site-header-inner">
-            <button class="site-hamburger" @onclick="ToggleMobileMenu" aria-label="Menu">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                </svg>
-            </button>
-
             <div class="site-header-left">
                 <a href="/" class="site-logo">
                     <img src="/images/comfy-wear-logo.png" alt="COMFY WEAR" class="site-logo-img" />
@@ -30,9 +23,9 @@
                     </svg>
                 </a>
 
-                <nav class="site-nav @(_mobileMenuOpen ? "site-nav-open" : "")">
-                    <a class="site-nav-link" href="/" @onclick="@(() => _mobileMenuOpen = false)">Home</a>
-                    <a class="site-nav-link active" href="/items" @onclick="@(() => _mobileMenuOpen = false)">Shop</a>
+                <nav class="site-nav">
+                    <a class="site-nav-link" href="/">Home</a>
+                    <a class="site-nav-link active" href="/items">Shop</a>
                 </nav>
             </div>
 
@@ -381,7 +374,6 @@
     private string? StyleSlug;
     private string StyleName = "";
     private string SortBy = "featured";
-    private bool _mobileMenuOpen = false;
     private bool _mobileFilterOpen = false;
 
     // Filter state
@@ -397,9 +389,8 @@
 
     private static readonly string[] FilterSizes = { "35", "36", "37", "38", "39", "40", "41" };
 
-    private static readonly string[] FilterColours = {
-        "Black", "White", "Beige", "Peach", "Tan", "Mint Green", "Cherry Red", "Cream", "Lavender"
-    };
+    // Loaded from the shared ColorOptions table so newly added product colours appear here.
+    private List<string> FilterColours = new();
 
     private static readonly string[] FilterPriceRanges = {
         "Under Rs. 750", "Rs. 750-850", "Rs. 850-950", "Above Rs. 950"
@@ -521,6 +512,19 @@
         styles = await StyleService.GetAllAsync();
         products = await ProductService.GetAllAsync();
 
+        var colourOptions = await ColorOptionService.GetAllAsync();
+        FilterColours = colourOptions.Select(c => c.Name).ToList();
+
+        // Keep colours from older products visible even if they were not seeded in the master list.
+        foreach (var colour in products
+                     .Where(p => !string.IsNullOrWhiteSpace(p.Color))
+                     .SelectMany(p => GetColours(p.Color)))
+        {
+            var name = colour.Trim();
+            if (name.Length > 0 && !FilterColours.Contains(name, StringComparer.OrdinalIgnoreCase))
+                FilterColours.Add(name);
+        }
+
         var uri = new Uri(Nav.Uri);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
 
@@ -621,10 +625,5 @@
     private void Go(int id)
     {
         Nav.NavigateTo($"/product/{id}?from={Uri.EscapeDataString(Nav.Uri)}");
-    }
-
-    private void ToggleMobileMenu()
-    {
-        _mobileMenuOpen = !_mobileMenuOpen;
     }
 }

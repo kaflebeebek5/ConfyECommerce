@@ -8,14 +8,6 @@
     <!-- ==================== HEADER ==================== -->
     <header class="site-header">
         <div class="site-header-inner">
-            <button class="site-hamburger" @onclick="ToggleMobileMenu" aria-label="Menu">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                </svg>
-            </button>
-
             <div class="site-header-left">
                 <a href="/" class="site-logo">
                     <img src="/images/comfy-wear-logo.png" alt="COMFY WEAR" class="site-logo-img" />
@@ -28,9 +20,9 @@
                     </svg>
                 </a>
 
-                <nav class="site-nav @(_mobileMenuOpen ? "site-nav-open" : "")">
-                    <a class="site-nav-link active" href="/" @onclick="@(() => _mobileMenuOpen = false)">Home</a>
-                    <a class="site-nav-link" href="/items" @onclick="@(() => _mobileMenuOpen = false)">Shop</a>
+                <nav class="site-nav">
+                    <a class="site-nav-link active" href="/">Home</a>
+                    <a class="site-nav-link" href="/items">Shop</a>
                 </nav>
             </div>
 
@@ -253,7 +245,6 @@
 </div>
 
 @code {
-    private bool _mobileMenuOpen = false;
     private List<ECommerce.Entities.Product> NewArrivals = new();
     private List<ECommerce.Entities.Product> SpecialOffers = new();
     private Dictionary<string, string> CategoryThumbnails = new(StringComparer.OrdinalIgnoreCase);
@@ -355,9 +346,4 @@
 
     private static decimal EffectivePrice(ECommerce.Entities.Product p) =>
         p.OfferPrice.HasValue && p.OfferPrice > 0 ? p.OfferPrice.Value : p.Price;
-
-    private void ToggleMobileMenu()
-    {
-        _mobileMenuOpen = !_mobileMenuOpen;
-    }
 }
