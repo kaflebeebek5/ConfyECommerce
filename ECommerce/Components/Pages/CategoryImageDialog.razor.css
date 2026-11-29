@@ -321,6 +321,12 @@
     opacity: 1;
 }
 
+@media (hover: none) {
+    .ci-image-delete {
+        opacity: 1;
+    }
+}
+
 .ci-image-delete:hover {
     background: #C1440E;
 }
@@ -381,7 +387,7 @@
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 720px) {
+@media (max-width: 860px) {
     .ci-body {
         padding: 16px;
     }

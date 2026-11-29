@@ -117,7 +117,7 @@ h1:focus {
     overflow: hidden !important;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
     .category-image-dialog {
         width: 100vw !important;
         height: 100dvh !important;

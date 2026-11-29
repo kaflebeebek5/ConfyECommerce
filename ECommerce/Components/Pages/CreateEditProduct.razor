@@ -44,7 +44,7 @@
                @bind="SearchTerm" @bind:event="oninput" />
         <div class="ap-toolbar-actions">
             <RadzenButton Text="+ Add Product" Click="@(() => OpenForm(null))" class="ap-add-btn" Style="background-color:#11346f !important" />
-            <RadzenButton Text="+ Add Category Image" Click="@(() => OpenCategoryImageDialog())" class="ap-add-btn" Style="background-color:#927354 !important" />
+            <RadzenButton Text="+ Add Thumbnails" Click="@(() => OpenCategoryImageDialog())" class="ap-add-btn" Style="background-color:#927354 !important" />
         </div>
     </div>
 
@@ -218,7 +218,7 @@
 
     private async Task OpenCategoryImageDialog()
     {
-        var isMobile = await JS.InvokeAsync<bool>("eval", "window.innerWidth <= 720");
+        var isMobile = await JS.InvokeAsync<bool>("eval", "window.innerWidth <= 860");
 
         await DialogService.OpenAsync<CategoryImageDialog>(
           "Category Thumbnails",
