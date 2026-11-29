@@ -103,7 +103,7 @@ const string AdminUser = "admin";
 //   var salt = Guid.NewGuid().ToString();
 //   var hash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes("YourRealPassword" + salt)));
 //const string AdminPasswordHash = "REPLACE_WITH_REAL_HASH";
-const string PasswordSalt = "Admin@123";
+const string PasswordSalt = "Comfywe@r2022";
 
 //static bool VerifyPassword(string input, string salt, string expectedHash)
 //{

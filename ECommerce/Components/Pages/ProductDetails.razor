@@ -106,11 +106,12 @@
                             <div class="pd-thumbs">
                                 @for (int i = 0; i < productImages.Count; i++)
                                 {
+                                    var index = i;
                                     <button type="button"
-                                            class="pd-thumb @(selectedImageIndex == i ? "pd-thumb-active" : "")"
-                                            @onclick="() => SelectImage(i)"
+                                            class="pd-thumb @(selectedImageIndex == index ? "pd-thumb-active" : "")"
+                                            @onclick="() => SelectImage(index)"
                                             @onclick:stopPropagation="true">
-                                        <img src="@productImages[i].ImagePath" alt="" />
+                                        <img src="@productImages[index].ImagePath" alt="" />
                                     </button>
                                 }
                             </div>
