@@ -67,10 +67,17 @@
                          @onmouseleave="ResumeAutoSwipe"
                          @onfocusin="PauseAutoSwipe"
                          @onfocusout="ResumeAutoSwipe">
-                        <div class="pd-main-image" @onclick="OpenLightbox">
+                        <div class="@MainImageClass"
+                         @onpointerdown="OnImagePointerDown"
+                         @onpointerup="OnMainImagePointerUp"
+                         @onpointercancel="OnImagePointerCancel"
+                         @onpointerleave="OnImagePointerLeave"
+                         @ontouchstart="OnImageTouchStart"
+                         @ontouchend="OnMainImageTouchEnd"
+                         @ontouchcancel="OnImageTouchCancel">
                             @if (HasMainImage)
                             {
-                                <img @key="MainImageSrc" src="@MainImageSrc" alt="@Product.Name" />
+                                <img @key="MainImageSrc" src="@MainImageSrc" alt="@Product.Name" draggable="false" />
                             }
                             @if (!HasMainImage)
                             {
@@ -146,7 +153,7 @@
                         </div>
                     </div>
                 </div>
-                @if (LightboxOpen && productImages.Count > 0)
+                @if (LightboxOpen && HasMainImage)
                 {
                     <div class="pd-lightbox" @onclick="CloseLightbox">
                         <button class="pd-lb-close" @onclick="CloseLightbox" @onclick:stopPropagation="true">
@@ -162,7 +169,17 @@
                                 </svg>
                             </button>
                         }
-                        <img src="@productImages[selectedImageIndex].ImagePath" alt="@Product.Name" @onclick:stopPropagation="true" />
+                        <img src="@MainImageSrc"
+                             alt="@Product.Name"
+                             draggable="false"
+                             @onclick:stopPropagation="true"
+                             @onpointerdown="OnImagePointerDown"
+                             @onpointerup="OnLightboxImagePointerUp"
+                             @onpointercancel="OnImagePointerCancel"
+                             @onpointerleave="OnImagePointerLeave"
+                             @ontouchstart="OnImageTouchStart"
+                             @ontouchend="OnLightboxImageTouchEnd"
+                             @ontouchcancel="OnImageTouchCancel" />
                         @if (productImages.Count > 1)
                         {
                             <button class="pd-lb-arrow pd-lb-next" @onclick="NextImage" @onclick:stopPropagation="true">
@@ -171,7 +188,10 @@
                                 </svg>
                             </button>
                         }
-                        <span class="pd-lb-counter">@(selectedImageIndex + 1) / @productImages.Count</span>
+                        @if (productImages.Count > 1)
+                        {
+                            <span class="pd-lb-counter">@(selectedImageIndex + 1) / @productImages.Count</span>
+                        }
                     </div>
                 }
             </div>
@@ -195,6 +215,14 @@
     private Task? _autoSwipeTask;
     private List<ECommerce.ViewModel.ProductImages> productImages = new();
 
+    private const double SwipeThreshold = 40;
+    private const double SwipeVerticalTolerance = 80;
+    private long _swipePointerId;
+    private double _swipeStartX;
+    private double _swipeStartY;
+    private bool _swipeInProgress;
+    private bool _swipeStartedByPointer;
+
     protected override async Task OnParametersSetAsync()
     {
         StopAutoSwipe();
@@ -203,6 +231,8 @@
         selectedImageIndex = 0;
         LightboxOpen = false;
         _autoSwipePaused = false;
+        _swipeInProgress = false;
+        _swipeStartedByPointer = false;
 
         var all = await ProductService.GetAllAsync();
         Product = all.FirstOrDefault(p => p.Id == Id);
@@ -226,6 +256,7 @@
 
     private bool HasMainImage => !string.IsNullOrWhiteSpace(CurrentImagePath);
     private string MainImageSrc => CurrentImagePath ?? "";
+    private string MainImageClass => "pd-main-image" + (_swipeInProgress ? " pd-image-swiping" : "");
     private decimal EffectivePrice =>
         Product?.OfferPrice.HasValue == true && Product.OfferPrice.Value > 0
             ? Product.OfferPrice.Value
@@ -243,6 +274,133 @@
         if (index < 0 || index >= productImages.Count) return;
         selectedImageIndex = index;
         StartAutoSwipe();
+    }
+
+    private static bool IsPrimaryPointer(PointerEventArgs e) =>
+        e.IsPrimary && (e.PointerType != "mouse" || e.Button == 0);
+
+    private void StartSwipe(double clientX, double clientY, bool fromPointer, long pointerId)
+    {
+        _swipeStartX = clientX;
+        _swipeStartY = clientY;
+        _swipeInProgress = true;
+        _swipeStartedByPointer = fromPointer;
+        _swipePointerId = pointerId;
+    }
+
+    private void OnImagePointerDown(PointerEventArgs e)
+    {
+        if (!IsPrimaryPointer(e)) return;
+        StartSwipe(e.ClientX, e.ClientY, true, e.PointerId);
+    }
+
+    private void OnMainImagePointerUp(PointerEventArgs e)
+    {
+        if (!IsPrimaryPointer(e) || !CanFinishPointerSwipe(e)) return;
+
+        var swiped = CompleteSwipe(e.ClientX, e.ClientY);
+        if (!swiped && HasMainImage)
+            OpenLightbox();
+    }
+
+    private void OnLightboxImagePointerUp(PointerEventArgs e)
+    {
+        if (!IsPrimaryPointer(e) || !CanFinishPointerSwipe(e)) return;
+        CompleteSwipe(e.ClientX, e.ClientY);
+    }
+
+    private void OnImagePointerCancel(PointerEventArgs e)
+    {
+        if (!CanFinishPointerSwipe(e)) return;
+        CancelSwipe();
+    }
+
+    private void OnImagePointerLeave(PointerEventArgs e)
+    {
+        if (!CanFinishPointerSwipe(e)) return;
+        CompleteSwipe(e.ClientX, e.ClientY);
+    }
+
+    private bool CanFinishPointerSwipe(PointerEventArgs e) =>
+        _swipeInProgress && _swipeStartedByPointer && e.PointerId == _swipePointerId;
+
+    private void OnImageTouchStart(TouchEventArgs e)
+    {
+        if (!TryGetTouchPoint(e, out var x, out var y)) return;
+        StartSwipe(x, y, false, 0);
+    }
+
+    private void OnMainImageTouchEnd(TouchEventArgs e)
+    {
+        if (!TryGetTouchPoint(e, out var x, out var y)) return;
+
+        var swiped = CompleteSwipe(x, y);
+        if (!swiped && HasMainImage && !LightboxOpen)
+            OpenLightbox();
+    }
+
+    private void OnLightboxImageTouchEnd(TouchEventArgs e)
+    {
+        if (!TryGetTouchPoint(e, out var x, out var y)) return;
+        CompleteSwipe(x, y);
+    }
+
+    private void OnImageTouchCancel(TouchEventArgs e)
+    {
+        if (_swipeInProgress && !_swipeStartedByPointer)
+            CancelSwipe();
+    }
+
+    private static bool TryGetTouchPoint(TouchEventArgs e, out double clientX, out double clientY)
+    {
+        if (TryGetTouchPoint(e.ChangedTouches, out clientX, out clientY)) return true;
+        return TryGetTouchPoint(e.Touches, out clientX, out clientY);
+    }
+
+    private static bool TryGetTouchPoint(TouchPoint[] touches, out double clientX, out double clientY)
+    {
+        if (touches is null || touches.Length == 0)
+        {
+            clientX = 0;
+            clientY = 0;
+            return false;
+        }
+
+        clientX = touches[0].ClientX;
+        clientY = touches[0].ClientY;
+        return true;
+    }
+
+    private void CancelSwipe()
+    {
+        _swipeInProgress = false;
+        _swipeStartedByPointer = false;
+    }
+
+    private bool CompleteSwipe(double clientX, double clientY)
+    {
+        if (!_swipeInProgress) return false;
+
+        _swipeInProgress = false;
+        _swipeStartedByPointer = false;
+
+        var deltaX = clientX - _swipeStartX;
+        var deltaY = clientY - _swipeStartY;
+
+        if (Math.Abs(deltaX) < SwipeThreshold
+            || Math.Abs(deltaY) > SwipeVerticalTolerance
+            || Math.Abs(deltaX) <= Math.Abs(deltaY))
+        {
+            return false;
+        }
+
+        if (deltaX < 0)
+            NextImage();
+        else
+            PrevImage();
+
+        StartAutoSwipe();
+        return true;
     }
 
     private void OpenLightbox() => LightboxOpen = true;
@@ -303,12 +461,12 @@
             {
                 await Task.Delay(AutoSwipeInterval, cancellationToken);
 
-                if (LightboxOpen || _autoSwipePaused || cancellationToken.IsCancellationRequested)
+                if (LightboxOpen || _autoSwipePaused || _swipeInProgress || cancellationToken.IsCancellationRequested)
                     continue;
 
                 await InvokeAsync(() =>
                 {
-                    if (_disposed || LightboxOpen || _autoSwipePaused || cancellationToken.IsCancellationRequested)
+                    if (_disposed || LightboxOpen || _autoSwipePaused || _swipeInProgress || cancellationToken.IsCancellationRequested)
                         return;
 
                     NextImage();
